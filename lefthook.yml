@@ -1,0 +1,40 @@
+# Lefthook configuration
+# pre-commit: ステージファイルに対して直列チェック（高速）
+# pre-push: 変更箇所に対して並列チェック（包括的）
+# CI: プロジェクト全体の詳細チェック
+
+pre-commit:
+  parallel: false
+  commands:
+    biome:
+      glob: "*.{js,ts,jsx,tsx,json}"
+      run: npx biome check --write {staged_files}
+      stage_fixed: true
+    secretlint:
+      glob: "*"
+      run: npx secretlint {staged_files}
+
+commit-msg:
+  commands:
+    commitlint:
+      run: npx commitlint --edit {1}
+
+pre-push:
+  parallel: true
+  commands:
+    typecheck:
+      glob: "*.{ts,tsx,json}"
+      run: npx tsc --noEmit
+    test:
+      # vitest 自身が --changed で関連ファイルに絞るので glob は不要。
+      # origin/main から HEAD までの差分に関連するテストを実行。
+      # origin/main が無い環境（初期化直後など）では全テストにフォールバック。
+      run: |
+        if git rev-parse --verify --quiet origin/main >/dev/null; then
+          npx vitest run --changed origin/main
+        else
+          npx vitest run
+        fi
+    knip:
+      glob: "*.{ts,tsx,json,html}"
+      run: npx knip

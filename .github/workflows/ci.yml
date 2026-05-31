@@ -1,0 +1,153 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# PR の push 時は古い run をキャンセル。main への push は履歴を残すためキャンセルしない。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# 最小権限の原則: 全 job 共通で contents: read のみ付与。
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    name: Setup
+    runs-on: ubuntu-latest
+    outputs:
+      cache-key: ${{ steps.cache-key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+      - id: cache-key
+        run: echo "key=node-modules-${{ runner.os }}-${{ hashFiles('package-lock.json') }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
+        id: node-modules
+        with:
+          path: node_modules
+          key: ${{ steps.cache-key.outputs.key }}
+      - if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci
+
+  biome:
+    name: Biome (Lint & Format)
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+      - uses: actions/cache@v5
+        with:
+          path: node_modules
+          key: ${{ needs.setup.outputs.cache-key }}
+      - run: npm run check
+
+  typecheck:
+    name: Type Check
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+      - uses: actions/cache@v5
+        with:
+          path: node_modules
+          key: ${{ needs.setup.outputs.cache-key }}
+      - run: npm run typecheck
+
+  test:
+    name: Test
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+      - uses: actions/cache@v5
+        with:
+          path: node_modules
+          key: ${{ needs.setup.outputs.cache-key }}
+      - run: npm run test
+
+  secretlint:
+    name: Secret Lint
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+      - uses: actions/cache@v5
+        with:
+          path: node_modules
+          key: ${{ needs.setup.outputs.cache-key }}
+      - run: npm run secretlint
+
+  knip:
+    name: Unused Code Check
+    needs: setup
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+      - uses: actions/cache@v5
+        with:
+          path: node_modules
+          key: ${{ needs.setup.outputs.cache-key }}
+      - run: npm run knip
+
+  commitlint:
+    name: Commit Lint
+    needs: setup
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+      - uses: actions/cache@v5
+        with:
+          path: node_modules
+          key: ${{ needs.setup.outputs.cache-key }}
+      - run: npx commitlint --from=${{ github.event.pull_request.base.sha }} --to=${{ github.event.pull_request.head.sha }} --verbose
+
+  build:
+    name: Build
+    needs: [setup, biome, typecheck, test, secretlint, knip]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+      - uses: actions/cache@v5
+        with:
+          path: node_modules
+          key: ${{ needs.setup.outputs.cache-key }}
+      - run: npm run build
