@@ -33,17 +33,17 @@
     "prepare": "lefthook install"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.0.0",
-    "@commitlint/cli": "^21.0.2",
+    "@biomejs/biome": "^2.5.1",
+    "@commitlint/cli": "^21.1.0",
     "@commitlint/config-conventional": "^21.0.2",
     "@secretlint/secretlint-rule-preset-recommend": "^13.0.2",
-    "@vitest/coverage-v8": "^4.1.7",
+    "@vitest/coverage-v8": "^4.1.9",
     "jsdom": "^29.1.1",
-    "knip": "^6.14.2",
+    "knip": "^6.23.0",
     "lefthook": "^2.1.9",
     "secretlint": "^13.0.2",
     "typescript": "~6.0.2",
-    "vite": "^8.0.12",
+    "vite": "^8.1.0",
     "vitest": "^4.1.7"
   },
   "engines": {
